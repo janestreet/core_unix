@@ -293,13 +293,14 @@ module Calibrator = struct
   let collect_samples ~num_samples ~interval =
     assert (Int.( >= ) num_samples 1);
     (* We sleep at differing intervals to improve the estimation of [sec_per_cycle]. *)
+    (* Sleep before every sample, the first included. The caller has just read the
+       counter, and a counter as coarse as AArch64's generic timer (24 MHz) can return
+       that same value again: a first sample with no cycles elapsed makes the regression
+       in [calibrate_using] compute 0/0. *)
     let rec loop n sleep =
+      ignore (nanosleep sleep);
       let sample = now (), now_float () in
-      if Int.( = ) n 1
-      then [ sample ]
-      else (
-        ignore (nanosleep sleep);
-        sample :: loop (n - 1) (sleep +. interval))
+      if Int.( = ) n 1 then [ sample ] else sample :: loop (n - 1) (sleep +. interval)
     in
     loop num_samples interval
   ;;
