@@ -304,7 +304,7 @@ CAMLprim value core_unix_mknod_stub(value v_pathname, value v_mode, value v_perm
                                     value v_major, value v_minor) {
   CAMLparam1(v_pathname);
 
-  int ret, len;
+  int ret;
   char *pathname;
   mode_t mode = Int_val(v_perm);
   dev_t dev = 0;
@@ -331,9 +331,7 @@ CAMLprim value core_unix_mknod_stub(value v_pathname, value v_mode, value v_perm
     caml_invalid_argument("mknod");
   }
 
-  len = caml_string_length(v_pathname) + 1;
-  pathname = caml_stat_alloc(len);
-  memcpy(pathname, String_val(v_pathname), len);
+  pathname = core_copy_to_c_string(v_pathname);
 
   caml_enter_blocking_section();
   ret = mknod(pathname, mode, dev);
@@ -465,9 +463,8 @@ CAMLprim value core_unix_statvfs_stub(value v_path) {
   CAMLparam1(v_path);
   CAMLlocal1(v_stat);
   struct statvfs s;
-  int ret, len = caml_string_length(v_path) + 1;
-  char *pathname = caml_stat_alloc(len);
-  memcpy(pathname, String_val(v_path), len);
+  int ret;
+  char *pathname = core_copy_to_c_string(v_path);
   caml_enter_blocking_section();
   ret = statvfs(pathname, &s);
   caml_leave_blocking_section();
@@ -1073,6 +1070,8 @@ CAMLprim value core_unix_sysconf(value v_name) {
 
 static inline void init_mktemp(char *loc, char *buf, value v_path) {
   int i, len = caml_string_length(v_path);
+  if (!caml_string_is_c_safe(v_path))
+    caml_invalid_argument_value(v_path);
   if (len > JANE_PATH_MAX - 12)
     caml_invalid_argument(loc);
   memcpy(buf, String_val(v_path), len);
