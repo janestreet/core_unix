@@ -131,6 +131,26 @@ let%expect_test "filename validation in [remove]" =
   [%expect {| (raised (Invalid_argument "tmp-file-to-remove\000corrupted-filename")) |}]
 ;;
 
+let%expect_test "filename validation in [mknod]" =
+  show_raise (fun () -> mknod "tmp-node-to-create\000corrupted-filename");
+  [%expect {| (raised (Invalid_argument "tmp-node-to-create\000corrupted-filename")) |}];
+  print_s [%sexp (Sys_unix.file_exists_exn "tmp-node-to-create" : bool)];
+  [%expect {| false |}]
+;;
+
+let%expect_test "filename validation in [statvfs]" =
+  show_raise (fun () -> ignore (statvfs ".\000corrupted-filename" : Statvfs.t));
+  [%expect {| (raised (Invalid_argument ".\000corrupted-filename")) |}]
+;;
+
+let%expect_test "filename validation in [mkstemp] and [mkdtemp]" =
+  show_raise (fun () ->
+    ignore (mkstemp "tmp-file\000corrupted-filename" : string * File_descr.t));
+  [%expect {| (raised (Invalid_argument "tmp-file\000corrupted-filename")) |}];
+  show_raise (fun () -> ignore (mkdtemp "tmp-dir\000corrupted-filename" : string));
+  [%expect {| (raised (Invalid_argument "tmp-dir\000corrupted-filename")) |}]
+;;
+
 let%expect_test "expand ~base works" =
   let base = [ "A=1"; "B=2"; "C=3" ] in
   print_s [%sexp (Unix.Env.expand ~base (`Replace [ "C", "2" ]) : string list)];
